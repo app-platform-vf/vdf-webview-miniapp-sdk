@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<!-- Trang test chốt chặn domain (domain whitelist) — viết tay, KHÔNG sinh bởi demo/demo.js.
+     Chạy: mở như một MiniApp (startUrl trỏ tới trang này). Không cần máy chủ riêng. -->
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Domain Whitelist Test</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f9f9f9; color: #222; }
+    .wrap { padding: 12px; padding-bottom: 40px; }
+    h1 { font-size: 18px; margin: 0 0 8px; }
+    .note { font-size: 12px; background: #fff8e1; border: 1px solid #ffe082; border-radius: 6px; padding: 8px; margin-bottom: 10px; line-height: 1.45; }
+    .sec { font-size: 13px; color: #666; border-bottom: 1px solid #eee; margin: 12px 0 6px; padding-bottom: 3px; }
+    input[type=text], input[type=number] { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+    input[type=number] { width: 70px; }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+    .btn { padding: 7px 11px; border-radius: 6px; border: 1px solid #ddd; background: #f5f5f5; font-size: 12px; cursor: pointer; }
+    .btn:active { background: #e0e0e0; }
+    .go { background: #4CAF50; color: #fff; border-color: #4CAF50; }
+    .warn { background: #ff9800; color: #fff; border-color: #ff9800; }
+    .danger { background: #f44336; color: #fff; border-color: #f44336; }
+    .chip { padding: 4px 8px; border-radius: 12px; border: 1px solid #90caf9; background: #e3f2fd; font-size: 11px; cursor: pointer; }
+    #frames { display: none; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; background: #fff; }
+    th, td { border: 1px solid #e0e0e0; padding: 3px 4px; text-align: left; vertical-align: top; word-break: break-all; }
+    th { background: #eee; }
+    .ok { color: #2e7d32; } .err { color: #c62828; } .info { color: #1565c0; }
+    #status { font-size: 11px; color: #666; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Domain Whitelist Test</h1>
+  <div class="note">
+    Trang web <b>không thể khẳng định</b> một lỗi là do chốt chặn domain: chặn, lỗi CORS, lỗi DNS và mất mạng đều ra cùng một lỗi.
+    <b>Bằng chứng chính là hộp thoại native tiếng Việt</b> "Thông báo — MiniApp đang điều hướng đến trang web chưa được xác minh…" (UI-08).
+    Cột "Kết quả" chỉ ghi điều trang quan sát được; thời gian lỗi rất ngắn (vài chục ms) là gợi ý, không phải bằng chứng.
+    Muốn chắc hơn, đối chiếu thêm log máy chủ / proxy (0 request tới domain bị chặn).
+  </div>
+  <div id="status"></div>
+
+  <div class="sec">URL cần thử</div>
+  <input type="text" id="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://...">
+  <div class="row" id="samples"></div>
+
+  <div class="sec">Áp lên URL ở trên</div>
+  <div class="row">
+    <button class="btn" data-act="nav">Điều hướng (location.href)</button>
+    <button class="btn" data-act="open">window.open</button>
+    <button class="btn" data-act="iframe">iframe</button>
+    <button class="btn" data-act="img">&lt;img&gt;</button>
+    <button class="btn" data-act="script">&lt;script&gt;</button>
+    <button class="btn" data-act="fetch">fetch</button>
+    <button class="btn" data-act="fetchnc">fetch no-cors</button>
+    <button class="btn" data-act="xhr">XHR</button>
+    <button class="btn" data-act="ws">WebSocket</button>
+  </div>
+  <div class="note" style="margin-top:8px">
+    Điều hướng (location.href) rời trang này: bấm Back để quay lại. WebSocket chỉ có ý nghĩa với URL <code>ws://</code> / <code>wss://</code>
+    (ca "bị chặn" hoặc tới server thật của tester). Iframe luôn phát sự kiện load kể cả khi bị chặn (trang lỗi), nên "load" không có nghĩa là đã tải nội dung.
+  </div>
+
+  <div class="sec">Gây nhiều lần chặn / đóng MiniApp (kiểm lịch sử gửi API 31.6)</div>
+  <div class="row">
+    <span style="font-size:12px">Số lần</span><input type="number" id="n" value="3" min="1" max="500">
+    <button class="btn warn" id="burst">Gây N lần (fetch, mỗi lần đường dẫn khác)</button>
+    <button class="btn warn" id="burstSame">Gây N lần (cùng địa chỉ, query khác)</button>
+  </div>
+  <div class="row">
+    <button class="btn danger" id="exit">Đóng MiniApp (exit)</button>
+    <span style="font-size:11px;color:#666">Đóng để SDK gửi lịch sử chặn (31.6). Không chặn lần nào ⇒ không gọi 31.6.</span>
+  </div>
+
+  <div class="sec">Kết quả</div>
+  <div class="row">
+    <button class="btn" id="clear">Xoá log</button>
+    <button class="btn" id="copy">Sao chép log</button>
+  </div>
+  <table>
+    <thead><tr><th>Giờ</th><th>Hành động</th><th>URL</th><th>Kết quả</th><th>ms</th></tr></thead>
+    <tbody id="log"></tbody>
+  </table>
+  <div id="frames"></div>
+</div>
+
+<script src="bundle.js"></script>
+<script src="vconsole.min.js"></script>
+<script>
+  try { new VConsole(); } catch (e) {}
+</script>
+<script>
+(function () {
+  'use strict';
+
+  // TODO(sau): thay bằng domain thật khi biết cấu hình App Center.
+  // Hiện chỉ dùng domain trung tính (example.com) và dòng nhắc; KHÔNG ghi cứng domain thật.
+  var SAMPLES = [
+    { label: 'https example.com', url: 'https://example.com/' },
+    { label: 'http (sai giao thức)', url: 'http://example.com/' },
+    { label: 'cổng :443 + chữ hoa', url: 'HTTPS://EXAMPLE.COM:443/' },
+    { label: 'sai cổng :8443', url: 'https://example.com:8443/' },
+    { label: 'subdomain', url: 'https://sub.example.com/' },
+    { label: 'wss example.com', url: 'wss://example.com/ws' },
+    { label: 'domain khác (example.org)', url: 'https://example.org/' },
+    { label: '← sửa: domain TRONG whitelist (điền sau)', url: 'https://CHINH-SUA-DOMAIN-TRONG-WHITELIST.example/' },
+    { label: '← sửa: domain NGOÀI whitelist (điền sau)', url: 'https://CHINH-SUA-DOMAIN-NGOAI-WHITELIST.example/' }
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var urlEl = $('url');
+  var logEl = $('log');
+  var framesEl = $('frames');
+  var lines = [];
+
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  urlEl.value = load('dwt_url') || SAMPLES[0].url;
+  urlEl.addEventListener('input', function () { store('dwt_url', urlEl.value); });
+
+  $('status').textContent = 'WebviewSdk: ' + (window.WebviewSdk ? 'có' : 'KHÔNG có (nút Đóng sẽ không chạy)') +
+    ' · origin trang: ' + location.origin;
+
+  SAMPLES.forEach(function (s) {
+    var b = document.createElement('span');
+    b.className = 'chip';
+    b.textContent = s.label;
+    b.addEventListener('click', function () { urlEl.value = s.url; store('dwt_url', s.url); });
+    $('samples').appendChild(b);
+  });
+
+  function now() {
+    var d = new Date();
+    function p(n, w) { n = String(n); while (n.length < w) n = '0' + n; return n; }
+    return p(d.getHours(), 2) + ':' + p(d.getMinutes(), 2) + ':' + p(d.getSeconds(), 2) + '.' + p(d.getMilliseconds(), 3);
+  }
+
+  function log(action, url, result, kind, ms) {
+    var tr = document.createElement('tr');
+    var vals = [now(), action, url, result, ms == null ? '' : String(ms)];
+    vals.forEach(function (v, i) {
+      var td = document.createElement('td');
+      td.textContent = v;
+      if (i === 3) td.className = kind || '';
+      tr.appendChild(td);
+    });
+    logEl.insertBefore(tr, logEl.firstChild);
+    lines.push(vals.join(' | '));
+  }
+
+  function elapsed(t0) { return Math.round((performance.now ? performance.now() : Date.now()) - t0); }
+  function tick() { return performance.now ? performance.now() : Date.now(); }
+
+  function cur() { return urlEl.value.trim(); }
+
+  var NET_HINT = 'LỖI MẠNG — có thể do chốt chặn, CORS, DNS hoặc mất mạng (xem hộp thoại native)';
+
+  function doFetch(url, opts, label) {
+    var t0 = tick();
+    var ctl = null, timer = null;
+    try { ctl = new AbortController(); timer = setTimeout(function () { ctl.abort(); }, 15000); } catch (e) {}
+    var o = opts || {};
+    if (ctl) o.signal = ctl.signal;
+    return fetch(url, o).then(function (r) {
+      clearTimeout(timer);
+      var kind = r.type === 'opaque' ? 'info' : 'ok';
+      log(label, url, 'THÀNH CÔNG type=' + r.type + ' status=' + r.status, kind, elapsed(t0));
+    }).catch(function (e) {
+      clearTimeout(timer);
+      var aborted = e && e.name === 'AbortError';
+      log(label, url, aborted ? 'QUÁ 15s (huỷ)' : NET_HINT + ' [' + (e && e.name) + ': ' + (e && e.message) + ']', 'err', elapsed(t0));
+    });
+  }
+
+  var acts = {
+    nav: function (url) {
+      log('điều hướng', url, 'đang gán location.href (nếu trang đổi, bấm Back để quay lại)', 'info');
+      setTimeout(function () { location.href = url; }, 50);
+    },
+    open: function (url) {
+      var w = null;
+      try { w = window.open(url, '_blank'); } catch (e) {
+        log('window.open', url, 'NÉM LỖI ' + e.message, 'err'); return;
+      }
+      log('window.open', url, w ? 'trả về cửa sổ (chưa chắc đã tải được)' : 'trả về null (bị chặn hoặc trình duyệt từ chối)', w ? 'info' : 'err');
+    },
+    iframe: function (url) {
+      var t0 = tick();
+      var f = document.createElement('iframe');
+      f.style.width = '10px'; f.style.height = '10px';
+      f.addEventListener('load', function () { log('iframe', url, 'sự kiện load (KHÔNG chứng minh nội dung đã tải; trang lỗi cũng phát load)', 'info', elapsed(t0)); });
+      f.addEventListener('error', function () { log('iframe', url, 'sự kiện error', 'err', elapsed(t0)); });
+      framesEl.appendChild(f);
+      f.src = url;
+      log('iframe', url, 'đã tạo iframe, chờ load…', 'info');
+    },
+    img: function (url) {
+      var t0 = tick();
+      var i = new Image();
+      i.onload = function () { log('img', url, 'TẢI ĐƯỢC ảnh', 'ok', elapsed(t0)); };
+      i.onerror = function () { log('img', url, 'LỖI tải ảnh — chặn, 404, không phải ảnh hay mạng', 'err', elapsed(t0)); };
+      i.src = url;
+    },
+    script: function (url) {
+      var t0 = tick();
+      var s = document.createElement('script');
+      s.onload = function () { log('script', url, 'TẢI ĐƯỢC script', 'ok', elapsed(t0)); };
+      s.onerror = function () { log('script', url, 'LỖI tải script — chặn, 404 hoặc mạng', 'err', elapsed(t0)); };
+      s.src = url;
+      document.head.appendChild(s);
+    },
+    fetch: function (url) { doFetch(url, {}, 'fetch'); },
+    fetchnc: function (url) { doFetch(url, { mode: 'no-cors' }, 'fetch no-cors'); },
+    xhr: function (url) {
+      var t0 = tick();
+      var x = new XMLHttpRequest();
+      x.timeout = 15000;
+      x.onload = function () { log('XHR', url, 'THÀNH CÔNG status=' + x.status, 'ok', elapsed(t0)); };
+      x.onerror = function () { log('XHR', url, NET_HINT, 'err', elapsed(t0)); };
+      x.ontimeout = function () { log('XHR', url, 'QUÁ 15s', 'err', elapsed(t0)); };
+      try { x.open('GET', url); x.send(); } catch (e) { log('XHR', url, 'NÉM LỖI ' + e.message, 'err', elapsed(t0)); }
+    },
+    ws: function (url) {
+      var t0 = tick();
+      var ws;
+      try { ws = new WebSocket(url); } catch (e) { log('WebSocket', url, 'NÉM LỖI ' + e.message + ' (URL phải là ws:// hoặc wss://)', 'err', elapsed(t0)); return; }
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; log('WebSocket', url, 'QUÁ 8s chưa open (huỷ)', 'err', elapsed(t0)); try { ws.close(); } catch (e) {} } }, 8000);
+      ws.onopen = function () { if (done) return; done = true; clearTimeout(timer); log('WebSocket', url, 'OPEN (kết nối được)', 'ok', elapsed(t0)); try { ws.close(); } catch (e) {} };
+      ws.onerror = function () { log('WebSocket', url, 'error', 'err', elapsed(t0)); };
+      ws.onclose = function (ev) { clearTimeout(timer); done = true; log('WebSocket', url, 'close code=' + ev.code, 'info', elapsed(t0)); };
+    }
+  };
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    var a = t && t.getAttribute && t.getAttribute('data-act');
+    if (!a || !acts[a]) return;
+    var u = cur();
+    if (!u) { log(a, '', 'chưa nhập URL', 'err'); return; }
+    acts[a](u);
+  });
+
+  function burst(varyPath) {
+    var base = cur();
+    var n = parseInt($('n').value, 10);
+    if (!base) { log('gây chặn', '', 'chưa nhập URL', 'err'); return; }
+    if (!(n >= 1)) n = 1;
+    if (n > 500) n = 500;
+    log('gây ' + n + ' lần', base, 'bắt đầu (' + (varyPath ? 'đường dẫn khác nhau' : 'cùng địa chỉ, query khác') + ')', 'info');
+    var u0 = base.replace(/[?#].*$/, '').replace(/\/+$/, '');
+    for (var i = 1; i <= n; i++) {
+      var u = varyPath ? (u0 + '/p' + i) : (u0 + '/a?n=' + i);
+      doFetch(u, {}, 'fetch #' + i);
+    }
+  }
+  $('burst').addEventListener('click', function () { burst(true); });
+  $('burstSame').addEventListener('click', function () { burst(false); });
+
+  $('exit').addEventListener('click', function () {
+    if (!window.WebviewSdk || !WebviewSdk.exit) { log('exit', '', 'không có WebviewSdk.exit', 'err'); return; }
+    log('exit', '', 'gọi WebviewSdk.exit (đóng MiniApp)', 'info');
+    try { WebviewSdk.exit({ data: { navigationAction: '' } }); } catch (e) { log('exit', '', 'NÉM LỖI ' + e.message, 'err'); }
+  });
+
+  $('clear').addEventListener('click', function () { logEl.innerHTML = ''; lines = []; framesEl.innerHTML = ''; });
+  $('copy').addEventListener('click', function () {
+    var text = lines.slice().reverse().join('\n');
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text); log('copy', '', 'đã sao chép ' + lines.length + ' dòng', 'info'); return; }
+    } catch (e) {}
+    var ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); log('copy', '', 'đã sao chép', 'info'); } catch (e) { log('copy', '', 'không sao chép được', 'err'); }
+    document.body.removeChild(ta);
+  });
+
+  try { if (window.WebviewSdk) { WebviewSdk.getSharedMiniApp({ debug: true }).ready(); } } catch (e) {}
+})();
+</script>
+</body>
+</html>
