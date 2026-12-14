@@ -54,6 +54,9 @@ function buildVanilla(base) {
   // Copy vconsole.min.js
   fs.copyFileSync(path.join(srcDir, "vconsole.min.js"), path.join(distDir, "vconsole.min.js"))
 
+  // Copy trang test domain whitelist (viet tay, khong sinh boi demo.js)
+  fs.copyFileSync(path.join(srcDir, "domain-test.html"), path.join(distDir, "domain-test.html"))
+
   // Copy index.html và inject <base href>
   let html = fs.readFileSync(path.join(srcDir, "index.html"), "utf8")
   const baseTag = `<base href="/miniapp/${base}/">`
