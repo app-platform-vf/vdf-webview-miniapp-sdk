@@ -1468,6 +1468,7 @@ ${fnEntries.join(",\n")},
 
     function renderApp() {
       var html = '<h1>MiniApp SDK - Demo</h1>';
+      html += '<p><a class="btn btn-run" href="domain-test.html" style="text-decoration:none;display:inline-block">Test domain whitelist &rarr;</a></p>';
       html += renderFilePickerTest();
 
       groups.forEach(function(g) {

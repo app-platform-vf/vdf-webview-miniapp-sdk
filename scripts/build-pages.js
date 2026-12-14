@@ -42,7 +42,7 @@ run("npm run build:js"); // bundle.js tươi
 const built = []; // demo build thành công (cho landing)
 const vanillaOut = path.join(SITE, "demo", "vanilla");
 fs.mkdirSync(vanillaOut, { recursive: true });
-for (const f of ["index.html", "vconsole.min.js"]) cp(path.join(ROOT, "demo", "vanilla", f), path.join(vanillaOut, f));
+for (const f of ["index.html", "domain-test.html", "vconsole.min.js"]) cp(path.join(ROOT, "demo", "vanilla", f), path.join(vanillaOut, f));
 cp(path.join(ROOT, "dist", "bundle.js"), path.join(vanillaOut, "bundle.js"));
 built.push({ name: "vanilla", label: "Vanilla JS (HTML thuần + vConsole)" });
 
