@@ -47,6 +47,7 @@ export interface AppOpenWebviewRequest {
     resourceType?: string; // HTML = mở trong webview, khác = mở browser mặc định
     returnUrl?: string; // URL trả về khi thành công/thất bại/timeout
     cancelUrl?: string; // URL trả về khi người dùng cancel
+    iframeNavigation?: string; // Cách xử lý điều hướng link/form nằm trong iframe. 'legacy' (mặc định, kể cả khi bỏ trống hoặc giá trị lạ) = đẩy điều hướng lên khung chính như trước; 'inline' = chạy các kiểm tra thoát (returnUrl/cancelUrl/urlPatterns/napas/thanh toán) rồi để iframe tự tải tại chỗ
   }; // Du lieu
 }
 
