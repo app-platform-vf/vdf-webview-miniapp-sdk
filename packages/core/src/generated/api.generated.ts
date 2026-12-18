@@ -191,6 +191,7 @@ function emitOneWay(event: string, payload: Record<string, any>): void {
  * @param payload.data.resourceType (optional) HTML = mở trong webview, khác = mở browser mặc định [default: "HTML"]
  * @param payload.data.returnUrl (optional) URL trả về khi thành công/thất bại/timeout [default: "https://example.com/return"]
  * @param payload.data.cancelUrl (optional) URL trả về khi người dùng cancel [default: "https://example.com/cancel"]
+ * @param payload.data.iframeNavigation (optional) Cách xử lý điều hướng link/form nằm trong iframe. 'legacy' (mặc định, kể cả khi bỏ trống hoặc giá trị lạ) = đẩy điều hướng lên khung chính như trước; 'inline' = chạy các kiểm tra thoát (returnUrl/cancelUrl/urlPatterns/napas/thanh toán) rồi để iframe tự tải tại chỗ. Hỗ trợ từ iOS VDOMiniApp >= 2.3.0-rc7; SDK/bản iOS cũ bỏ qua khoá và giữ hành vi legacy. Android: không cần (hành vi tương đương 'inline' ở mọi version; khoá được bỏ qua). [default: "legacy"]
  */
 export async function appOpenWebview(payload: AppOpenWebviewRequest): Promise<MiniAppResponse<AppOpenWebviewResponse>> {
   return send<AppOpenWebviewResponse>('APP_OPEN_WEBVIEW', payload);
