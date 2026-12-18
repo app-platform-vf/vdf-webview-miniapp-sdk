@@ -19,6 +19,7 @@ title: Routing
 | `resourceType` | `string` | *optional* | HTML = mở trong webview, khác = mở browser mặc định `HTML` |
 | `returnUrl` | `string` | *optional* | URL trả về khi thành công/thất bại/timeout `https://example.com/return` |
 | `cancelUrl` | `string` | *optional* | URL trả về khi người dùng cancel `https://example.com/cancel` |
+| `iframeNavigation` | `string` | *optional* | `'legacy'` (mặc định) hoặc `'inline'`. `inline` cho phép điều hướng link/form trong iframe tải tại chỗ sau khi kiểm tra thoát (returnUrl/cancelUrl/urlPatterns/napas/thanh toán). Hỗ trợ từ iOS VDOMiniApp >= 2.3.0-rc7; bản cũ bỏ qua khoá và giữ `legacy`. Android không cần khoá này (hành vi tương đương `inline`). `legacy` |
 
 
 **Response data**
